@@ -201,6 +201,8 @@ class Session
     std::unique_ptr<X86::Application> app;
     bool forwarded = false;
 #ifdef NEO98_WITH_DOSBOX
+    // The disc in each CD-ROM drive: the folder or the image file.
+    std::map<char, std::string> discs;
     void RefreshDos(const std::map<char, std::string> *roots = nullptr)
     {
         std::vector<HostDosVm::Drive> dos;
@@ -224,6 +226,9 @@ class Session
         else for (unsigned i = 0; i < mounted.count; ++i)
             if (!mounted.extra[i].cdrom)
                 add(mounted.extra[i].letter, mounted.extra[i].directory, mounted.extra[i].readonly);
+        for (const auto &disc : discs)
+            if (Volume::Mounted(disc.first) && Volume::Type(disc.first) == Volume::Cdrom && HostVolume::DosCdrom(disc.second))
+                dos.push_back({disc.first, disc.second.c_str(), false, nullptr, nullptr, true});
         HostDosVm::Install(Log, dos.data(), unsigned(dos.size()));
     }
 #endif
@@ -326,6 +331,8 @@ class Session
             fprintf(status_stream, "NEO98 HOST OEMLOGO.BMP shows the NEO98 icon\n");
         fflush(status_stream);
 #ifdef NEO98_WITH_DOSBOX
+        for (unsigned i = 0; i < drives.count; ++i)
+            if (drives.extra[i].cdrom && drives.extra[i].directory) discs[drives.extra[i].letter] = drives.extra[i].directory;
         RefreshDos();
 #endif
         if (!network.ConfigureListen(options.net_listen))

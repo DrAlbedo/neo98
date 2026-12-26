@@ -2581,7 +2581,7 @@ void Install(Logger log, const Drive *drives, unsigned count)
                 // Keep writes off a read-only host folder, even after a remount.
                 const char letter = char(d.letter & 0x5f);
                 if (!drives[i].volume && !drives[i].overlay && letter >= 'D' &&
-                    Volume::Type(letter) == Volume::Fixed && !Volume::Writable(letter))
+                    Volume::Type(letter) != Volume::Cdrom && !Volume::Writable(letter))
                     d.memory_overlay = true;
                 snprintf(d.label, sizeof d.label, "%s", volume->Label() ? volume->Label() : "");
                 d.serial = volume->Serial();

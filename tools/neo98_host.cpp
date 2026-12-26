@@ -1986,11 +1986,10 @@ int main(int real_argc, char **real_argv)
             if (layered(letter) || !Volume::Mounted(letter)) continue;
             if (Volume::Type(letter) == Volume::Cdrom) {
                 // The menu uses the mount point of an image; --cdrom can
-                // also name the ISO itself. Do not pass CUE sheets to DOS.
-                const auto &path = host_sources[i];
-                const bool iso = path.size() > 4 && !strcasecmp(path.c_str() + path.size() - 4, ".iso");
-                if (!path.empty() && (!host_roots[i].empty() || iso))
-                    dos_drives.push_back({letter, path.c_str(), false, nullptr, nullptr, true});
+                // also name the ISO itself, and a disc of the Mac's own
+                // drive comes from HostDevices.
+                const auto &path = host_sources[i].empty() ? dos_directories[i] : host_sources[i];
+                if (HostVolume::DosCdrom(path)) dos_drives.push_back({letter, path.c_str(), false, nullptr, nullptr, true});
             } else if (!dos_directories[i].empty())
                 dos_drives.push_back({letter, dos_directories[i].c_str(), false});
         }

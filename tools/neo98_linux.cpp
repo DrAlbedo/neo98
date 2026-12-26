@@ -724,6 +724,7 @@ int main(int argc, char **argv)
     HostMenu::Update(menu);
     hardware.media_changed=[&](char letter,const std::string &path) {
         if(path.empty())roots.erase(letter);else roots[letter]=path;
+        if(!path.empty()&&Volume::Type(letter)==Volume::Cdrom)session.discs[letter]=path;else session.discs.erase(letter);
         session.RefreshDos(&roots);
     };
     session.RefreshDos(&roots);
@@ -1974,12 +1975,14 @@ int main(int argc, char **argv)
             }
             else if (request.action == Action::ChooseDriveD)
             {
+                // A read-only D: stays read-only with another folder.
+                const bool writable = !(Volume::Mounted('D') && Volume::Type('D') == Volume::Fixed && !Volume::Writable('D'));
                 auto drive = std::make_unique<HostVolume::Drive>();
-                if (drive->Open(request.path.c_str(), true, "HOST"))
+                if (drive->Open(request.path.c_str(), writable, "HOST"))
                 {
                     CdAudio::Stop('D');
                     CdAudio::Insert('D', nullptr);
-                    Volume::Mount('D', drive.get(), Volume::Fixed, true);
+                    Volume::Mount('D', drive.get(), Volume::Fixed, writable);
                     clipboard_drives.push_back(std::move(drive));
                     roots['D'] = request.path;
                     menu.drive_d = added_drive_d = request.path;
@@ -1988,6 +1991,7 @@ int main(int argc, char **argv)
                         menu.cdrom.clear();
                         menu.cdrom_letter = 0;
                         changed_cdroms['D'].clear();
+                        session.discs.erase('D');
                     }
                     session.app->ChangeMedium('D');
                     session.RefreshDos(&roots);
@@ -2020,6 +2024,8 @@ int main(int argc, char **argv)
                     menu.cdrom_letter = letter;
                     changed_cdroms[letter] = request.path;
                     session.app->ChangeMedium(letter);
+                    session.discs[letter] = request.path;
+                    session.RefreshDos(&roots);
                 }
                 else if (image->Open(request.path.c_str(), error))
                 {
@@ -2034,6 +2040,8 @@ int main(int argc, char **argv)
                     menu.cdrom_letter = letter;
                     changed_cdroms[letter] = request.path;
                     session.app->ChangeMedium(letter);
+                    session.discs[letter] = request.path;
+                    session.RefreshDos(&roots);
                 }
                 else
                     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CD-ROM", error.c_str(), window.get());
@@ -2048,6 +2056,8 @@ int main(int argc, char **argv)
                 cd.reset();
                 roots.erase(letter);
                 changed_cdroms[letter].clear();
+                session.discs.erase(letter);
+                session.RefreshDos(&roots);
                 menu.cdrom.clear();
                 menu.cdrom_letter = 0;
             }
@@ -2499,7 +2509,7 @@ int main(int argc, char **argv)
         }
         if (!added_drive_d.empty())
         {
-            arguments.emplace_back("--drive");
+            arguments.emplace_back(Volume::Writable('D') ? "--drive" : "--drive-readonly");
             arguments.emplace_back("D=" + added_drive_d);
         }
         for (const auto &medium : changed_cdroms)
