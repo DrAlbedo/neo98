@@ -83,7 +83,7 @@ def metadata(version='4,10,0,2222', language='EN', product='1'):
 class IsoValidationTests(unittest.TestCase):
     def setUp(self):
         if shutil.disk_usage(tempfile.gettempdir()).free < w.MIN_FREE_SPACE + (1 << 20):
-            self.skipTest('8 GiB free-space floor')
+            self.skipTest('no free space in the temporary directory')
         self.tmp = tempfile.TemporaryDirectory(prefix='test-win98-iso-')
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -262,7 +262,7 @@ class IsoValidationTests(unittest.TestCase):
         usage = shutil.disk_usage(self.root)._replace(free=w.MIN_FREE_SPACE)
         with patch.object(w.shutil, 'disk_usage', return_value=usage):
             with self.assertRaisesRegex(w.CompatibilityError,
-                                        r'temporary directory.*8193 MiB required.*8192 MiB available'):
+                                        r'temporary directory.*65 MiB required.*64 MiB available'):
                 self.validate()
 
     def test_free_space_rechecked_before_copy(self):
@@ -271,7 +271,7 @@ class IsoValidationTests(unittest.TestCase):
         with patch.object(w.shutil, 'disk_usage',
                           side_effect=[usage, usage._replace(free=w.MIN_FREE_SPACE - 1)]):
             with self.assertRaisesRegex(w.CompatibilityError,
-                                        r'temporary directory.*8193 MiB required.*8191 MiB available'):
+                                        r'temporary directory.*65 MiB required.*63 MiB available'):
                 self.validate()
 
     def test_truncated_cabinet_data(self):

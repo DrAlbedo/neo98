@@ -23,7 +23,8 @@ MAX_CAB_INDEX = 2 << 20
 MAX_CAB_TOTAL = 256 << 20
 MAX_FILE = 16 << 20
 EXTRACT_TIMEOUT = 30
-MIN_FREE_SPACE = 8 << 30
+# What a copy into the temporary directory leaves free there.
+MIN_FREE_SPACE = 64 << 20
 MANIFEST = Path(__file__).with_name('win98_isos.json')
 # Setup's name in the WIN98 folder: the Spanish CD translates it.
 SETUP_PROGRAMS = {'EN': 'SETUP.EXE', 'DE': 'SETUP.EXE', 'ES': 'INSTALAR.EXE'}
@@ -393,8 +394,7 @@ def _check_cabinet_space(directory, size):
     if free < required:
         mib = 1 << 20
         _fail('Not enough free space in the temporary directory for cabinet validation: '
-              f'{(required + mib - 1) // mib} MiB required (including {MIN_FREE_SPACE // mib} MiB reserved), '
-              f'{free // mib} MiB available.')
+              f'{(required + mib - 1) // mib} MiB required, {free // mib} MiB available.')
 
 
 def _content_files(iso, files, wanted):
@@ -410,8 +410,8 @@ def _content_files(iso, files, wanted):
             needed.add(name)
             pending.extend(index[name][d] for d in ('previous', 'next') if index[name][d])
         required = sum(files[name][1] for name in needed)
-        # Bundled setup scripts live inside the signed application. Keep
-        # temporary cabinet copies in the user's temporary directory.
+        # Bundled setup scripts live inside the signed application. The
+        # copies go where setup keeps its temporary files.
         _check_cabinet_space(tempfile.gettempdir(), required)
         with tempfile.TemporaryDirectory(prefix='win98-iso-') as tmp:
             target = Path(tmp)
