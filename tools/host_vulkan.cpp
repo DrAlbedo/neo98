@@ -1685,7 +1685,10 @@ class Vulkan final : public Gpu::Backend
             texture_stages = 0;
             while (texture_stages < 8 && state.stage[texture_stages][1] > 1) ++texture_stages;
         }
-        for (unsigned stage = 0; stage < texture_stages; ++stage)
+        // Vertices that come transformed carry their texture coordinates as
+        // they are, whatever matrix the stage still has set (the Touhou games
+        // draw their sprites so, right after a scene of their own).
+        for (unsigned stage = 0; stage < texture_stages && (!f.transformed || f.clip_space); ++stage)
             if (state.stage[stage][24] & 255)
                 for (unsigned i = 0; i < 16; ++i)
                     if (state.texture[stage][i] != (i % 5 == 0 ? 1.0f : 0.0f))
