@@ -6943,7 +6943,7 @@ int main(int real_argc, char **real_argv)
         Files::System().Flush();
         Registry::Flush();
         if (report_on_reboot && !state_reboot && !update_reboot) printf("NEO98 HOST reboot report=%s\n", path);
-        else printf("NEO98 HOST restart reason=%s\n", reboot_reason);
+        printf("NEO98 HOST restart reason=%s\n", reboot_reason);
         fflush(stdout);
         X86::Application::SetCrashHook(nullptr, nullptr);
         SDL_DestroyTexture(texture);
