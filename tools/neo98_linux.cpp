@@ -338,6 +338,10 @@ int main(int argc, char **argv)
     }
     LinuxGtk::persistent_settings = preferences.Enabled();
     const bool restore_seamless_after_fullscreen = options.seamless && options.fullscreen;
+    // The safe mode has the desktop of 640 by 480 in a window or in full
+    // screen; the seamless view comes back with the next start.
+    const bool seamless_after_safe_mode = options.safe_mode && options.seamless;
+    if (options.safe_mode) options.desktop_width = 640, options.desktop_height = 480;
     if (options.fullscreen || options.desktop_width)
         options.seamless = false;
 #ifndef NEO98_WITH_VULKAN
@@ -831,7 +835,7 @@ int main(int argc, char **argv)
             session.Stop();
         }
     } stop_session{session};
-    bool running = true, reboot = false, expired = false, exitwindows_reboot = false, dos_mode_next = false, dos_mode_end = false;
+    bool running = true, reboot = false, safe_mode_next = false, expired = false, exitwindows_reboot = false, dos_mode_next = false, dos_mode_end = false;
     std::string state_restart;
     unsigned buttons = 0;
     int texture_width = 0, texture_height = 0;
@@ -1348,7 +1352,7 @@ int main(int argc, char **argv)
                    Sound::Shared().RenderedFrames(), Sound::Shared().AudibleFrames(), cpu / 100, cpu % 100);
             fflush(stdout);
         }
-        hardware.Pump(*session.app,preferences.Game().empty());
+        hardware.Pump(*session.app,preferences.Game().empty()&&!options.safe_mode);
 #ifdef NEO98_WITH_HOST_MEDIA
         compositor.Dispatch();
         media_embeds = !compositor.Socket().empty() && compositor.Clients() > 0 && !LinuxGtk::wayland_canvas && !seamless_enabled;
@@ -1682,6 +1686,7 @@ int main(int argc, char **argv)
             else if (request.action == Action::Reboot)
             {
                 reboot = true;
+                safe_mode_next = request.value;
                 running = false;
             }
             else if (request.action == Action::Pause)
@@ -2442,7 +2447,7 @@ int main(int argc, char **argv)
     if (menu.paused || auto_paused)
         pause_machine(false);
     auto saved_view = menu;
-    saved_view.seamless |= fullscreen_from_seamless;
+    saved_view.seamless |= fullscreen_from_seamless || seamless_after_safe_mode;
     preferences.Save(saved_view);
     seamless.Close();
     if (getenv("NEO98_PRESENT_STATS"))
@@ -2488,6 +2493,8 @@ int main(int argc, char **argv)
             if ((!strcmp(argv[i], "--load-state") || !strcmp(argv[i], "--open-host") ||
                  !strcmp(argv[i], "--activate-program") || !strcmp(argv[i], "--quit-program")) && i + 1 < argc)
             { ++i; continue; }
+            // Only the menu's "Restart in safe mode" starts in it again.
+            if (!strcmp(argv[i], "--safe-mode")) continue;
             if ((!strcmp(argv[i], "--drive") || !strcmp(argv[i], "--drive-readonly")) && i + 1 < argc &&
                 !added_drive_d.empty() && (argv[i + 1][0] == 'D' || argv[i + 1][0] == 'd') &&
                 argv[i + 1][1] == '=')
@@ -2518,7 +2525,8 @@ int main(int argc, char **argv)
                 arguments.emplace_back("--cdrom");
                 arguments.emplace_back(std::string(1, medium.first) + "=" + medium.second);
             }
-        arguments.emplace_back(menu.seamless ? "--seamless" : "--no-seamless");
+        if (safe_mode_next) arguments.emplace_back("--safe-mode");
+        arguments.emplace_back(menu.seamless || seamless_after_safe_mode ? "--seamless" : "--no-seamless");
         arguments.emplace_back(menu.fullscreen ? "--fullscreen" : "--no-fullscreen");
         arguments.emplace_back(menu.online ? "--online" : "--offline");
         arguments.emplace_back(menu.wifi ? "--wifi" : "--no-wifi");
@@ -2537,7 +2545,7 @@ int main(int argc, char **argv)
         for (auto &argument : arguments)
             again.push_back(argument.data());
         again.push_back(nullptr);
-        printf("NEO98 HOST restart reason=%s\n", state_restart.empty() ? (getenv("NEO98_LINUX_STATE_ERROR") ? "state not loaded" : exitwindows_reboot ? "exitwindows" : dos_mode_end ? "ms-dos mode" : updates.Restart() ? "update" : "menu") : "load state");
+        printf("NEO98 HOST restart reason=%s\n", state_restart.empty() ? (getenv("NEO98_LINUX_STATE_ERROR") ? "state not loaded" : exitwindows_reboot ? "exitwindows" : dos_mode_end ? "ms-dos mode" : updates.Restart() ? "update" : safe_mode_next ? "safe mode" : "menu") : "load state");
         fflush(stdout);
         // The new image starts from the drive and the registry's journal:
         // what Windows wrote goes there first, as on macOS. exec runs no

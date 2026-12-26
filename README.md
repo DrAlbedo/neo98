@@ -97,6 +97,8 @@ Setup works the same way as on the Mac: choose your CD image, type in your produ
 
 **On Linux** the commands are in the menu bar of the Neo98 window. Drive D: and CDs are in the **Drives** menu, and **Machine → Release mouse** gets the mouse back. Ctrl+Shift+M opens the machine menu, Ctrl+Shift+S switches seamless mode and F11 fullscreen.
 
+**If Windows no longer starts properly,** for example because of a program that starts with it, choose **Machine → Restart in safe mode**. As in Windows 98 it leaves out the programs that start by themselves and the network, so you can remove the cause; the next restart is a normal one. [docs/SAFE-MODE.md](docs/SAFE-MODE.md) has the details.
+
 **Updates.** Neo98 asks GitHub once a day whether there is a new version, downloads it and installs it the next time you start Neo98. **Check for updates…** in the Neo98 menu (on Linux in the **Help** menu) does it right away, and **Install updates automatically** below it turns it off. Nothing about you or your computer is sent. A new version sometimes cannot load saved states of game machines from the old one; Neo98 asks you first when that would happen to yours. [docs/UPDATES.md](docs/UPDATES.md) has the details.
 
 ## Games

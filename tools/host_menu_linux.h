@@ -40,6 +40,7 @@ inline bool Perform(const char *name, const char *path)
     Request request;
     if (action == "pause") request.action = Action::Pause;
     else if (action == "reboot") request.action = Action::Reboot;
+    else if (action == "reboot-safe") { request.action = Action::Reboot; request.value = 1; }
     else if (action == "report") request.action = Action::Report;
     else if (action == "preferences") request.action = Action::Preferences;
     else if (action == "open-ask") { request.action = Action::Preferences; request.value = 1; }
@@ -89,7 +90,7 @@ inline bool Perform(const char *name, const char *path)
 inline std::string Describe()
 {
     return "File/open\nFile/quit\nEdit/cut\nEdit/copy\nEdit/paste\n"
-           "Machine/pause\nMachine/pause-unfocused\nMachine/reboot\nMachine/report\nMachine/ctrl-alt-delete\n"
+           "Machine/pause\nMachine/pause-unfocused\nMachine/reboot\nMachine/reboot-safe\nMachine/report\nMachine/ctrl-alt-delete\n"
            "Machine/state-save\nMachine/state-load\nMachine/states\n"
            "File/dos-settings\n"
            "Machine/mouse-release\nMachine/wheel-focus\nMachine/microphone\nView/seamless\nView/seamless-taskbar\n"

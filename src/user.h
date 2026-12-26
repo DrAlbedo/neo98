@@ -831,6 +831,12 @@ unsigned KeyboardLanguage();
 // guest.
 bool Render();
 unsigned PaintDesktop(unsigned dc);
+// The safe mode of Windows 98: SM_CLEANBOOT (67) answers 1, which the shell
+// asks for, and the desktop says so in its corners. The host sets it before
+// the first program.
+bool SafeMode();
+void SetSafeMode();
+void SetSafeModeText(const char *text);
 // Serve native-control paints on the bound thread at its message wait, so
 // guest callbacks run on the owning thread.
 unsigned ServeControlPaints();

@@ -2678,10 +2678,13 @@ void (*system_colour_listener)(unsigned, unsigned) = nullptr;
 void SetSystemColourListener(void (*listener)(unsigned, unsigned)) { system_colour_listener = listener; }
 #include "user_screen.inc"
 #include "user_host_surfaces.inc"
+// The host starts Windows in the safe mode (SetSafeMode, user_desktop.inc).
+static bool safe_mode_start = false;
 bool Initialize()
 {
     if (screen) return true;
     settings = Settings{};
+    settings.metrics[67] = safe_mode_start; // SM_CLEANBOOT
     class_store.object_type=[](unsigned h)->unsigned{unsigned b[3];return Gdi::SolidBrushInfo(h,b)?2:0;};
     // GDI refuses to delete a stock object (Windows 98 tests the stock bit of the
     // signature); the port's stock brushes carry no such bit, so the class

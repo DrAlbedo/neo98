@@ -4825,6 +4825,8 @@ private:
     bool SetDesktopWallpaper(const char *, unsigned);
     unsigned PaintDesktop(unsigned);
     void LoadDesktopWallpaper();
+    void LoadSafeModeText();
+    bool Win16SystemString(const char *path, unsigned id, char *out, unsigned capacity);
     unsigned ProfileString(const char*,const char*,const char*,char*,unsigned,const char* = nullptr);
     unsigned cursor_count = 0;
     unsigned cursor = 0;

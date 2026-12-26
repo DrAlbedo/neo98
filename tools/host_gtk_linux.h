@@ -363,6 +363,7 @@ inline GtkWidget *MenuBar()
     Item(menu, "Pause when _focus is lost", "pause-unfocused", true);
     Item(menu, "_Settings…", "preferences");
     Item(menu, "_Restart", "reboot");
+    Item(menu, "Restart in safe _mode", "reboot-safe");
     Item(menu, "Send Ctrl+Alt+Delete", "ctrl-alt-delete");
     Item(menu, "_Release mouse", "mouse-release");
     Item(menu, "Mouse wheel follows _focus", "wheel-focus", true);

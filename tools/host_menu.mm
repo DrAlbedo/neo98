@@ -120,6 +120,8 @@ std::string com_endpoints[4];
     using HostMenu::Action;
     if ([name isEqualToString:@"reboot"])
         Push(Action::Reboot);
+    else if ([name isEqualToString:@"reboot-safe"])
+        Push(Action::Reboot, 1);
     else if ([name isEqualToString:@"report"])
         Push(Action::Report);
     else if ([name isEqualToString:@"cdrom-insert"])
@@ -522,6 +524,7 @@ bool Install()
         // Cmd+R alone stays with the guest: it is Win+R, the Run dialog.
         reboot_item = Item(machine, @"Restart", @"reboot", @"r",
                            NSEventModifierFlagCommand | NSEventModifierFlagShift);
+        Item(machine, @"Restart in safe mode", @"reboot-safe", nil);
         Item(machine, @"Write crash report", @"report", @"b",
              NSEventModifierFlagCommand | NSEventModifierFlagShift);
         // The whole machine stands and goes on. With Shift,

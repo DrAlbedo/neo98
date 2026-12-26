@@ -1256,7 +1256,7 @@ static std::vector<std::string> AppCommandLine(int argc, char **argv, std::strin
     static const char *const with_value[] = {"--exe", "--command", "--scale", "--drive", "--drive-readonly", "--drive-below", "--cdrom",
                                              "--drive-c", "--registry", "--clock", "--crash-report-dir", "--printer-output",
                                              "--native-module", "--seed-manifest", "--desktop", "--directory", "--net-listen"};
-    static const char *const flags[] = {"--fullscreen", "--seamless", "--seamless-no-taskbar", "--seamless-taskbar", "--seamless-layer", "--seamless-icons", "--seamless-no-dock", "--offline", "--wifi", "--no-microphone", "--pause-unfocused", "--quiet", "--pacing", "--ram-drive",
+    static const char *const flags[] = {"--fullscreen", "--seamless", "--seamless-no-taskbar", "--seamless-taskbar", "--seamless-layer", "--seamless-icons", "--seamless-no-dock", "--offline", "--wifi", "--no-microphone", "--pause-unfocused", "--quiet", "--pacing", "--ram-drive", "--safe-mode",
                                         "--no-registry-file", "--host-clock"};
     for (size_t i = 0; i < given.size(); ++i) {
         // The machine of a game machine is its own folder; --machine beside
@@ -1844,7 +1844,9 @@ int main(int real_argc, char **real_argv)
     if (const char *on = getenv("NEO98_POINTER_TRACE"); on && *on && strcmp(on, "0")) pointer_trace = true;
     std::vector<const char *> native_modules, manifests;
     int scale = 1;
-    bool fullscreen = false, offline = false, wifi = false, microphone = true;
+    // --safe-mode: this start alone is the safe mode of Windows 98, without
+    // the programs of the start and without a network, in 640 by 480.
+    bool fullscreen = false, offline = false, wifi = false, microphone = true, safe_mode = false;
     std::string net_listen = "127.0.0.1";
     // The seamless view : wanted by the menu or the command
     // line, with or without the taskbar.
@@ -2042,6 +2044,7 @@ int main(int real_argc, char **real_argv)
             net_listen = argv[i]; continue;
         }
         if (!strcmp(argv[i], "--offline")) { offline = true; continue; }
+        if (!strcmp(argv[i], "--safe-mode")) { safe_mode = true; continue; }
         if (!strcmp(argv[i], "--wifi")) { wifi = true; continue; }
         // Machine > Microphone in Windows off.
         if (!strcmp(argv[i], "--no-microphone")) { microphone = false; continue; }
@@ -2222,7 +2225,9 @@ int main(int real_argc, char **real_argv)
     if (!net.ConfigureListen(net_listen)) {
         fprintf(stderr, "Invalid listen address for the guest network.\n"); return 2;
     }
-    NetHost::Install(&net);
+    // The safe mode starts without the drivers of the network.
+    NetHost::Install(safe_mode ? nullptr : &net);
+    if (safe_mode) User::SetSafeMode();
     // --offline starts with the cable pulled; the menu Network plugs it in
     // and pulls it while the machine runs.
     if (offline) net.SetOnline(false);
@@ -2311,6 +2316,10 @@ int main(int real_argc, char **real_argv)
     // usable area: the display driver takes it in place of the registry's
     // size when the first process starts it.
     bool seamless_display = false;
+    // The safe mode has the desktop of 640 by 480; the size and the seamless
+    // view of the settings come back with the next start.
+    const bool seamless_after_safe_mode = safe_mode && seamless;
+    if (safe_mode) desktop_w = 640, desktop_h = 480;
     if (desktop_w) {
         seamless = false;
         X86::Application::SetHostDisplay(desktop_w, desktop_h, false);
@@ -3085,6 +3094,7 @@ int main(int real_argc, char **real_argv)
     // (DDHELP) do not count, as in LiveChildren.
     auto game_goes_on = [&]() { return !game_machine_folder.empty() && X86::Application::LiveChildren() != 0; };
     const char *reboot_reason = "reboot";
+    bool safe_mode_next = false;
     unsigned shots = 0, held_vk[256] = {}, held_scan[256] = {};
     int last_mouse_x = -1, last_mouse_y = -1;
     unsigned last_mouse_buttons = 0;
@@ -3336,7 +3346,7 @@ int main(int real_argc, char **real_argv)
         if (!app_mode) return;
         settings.scale = scale;
         settings.fullscreen = fullscreen;
-        settings.seamless = seamless;
+        settings.seamless = seamless || seamless_after_safe_mode;
         settings.seamless_taskbar = seamless_taskbar;
         settings.seamless_windows = seamless_windows;
         settings.seamless_icons = seamless_icons;
@@ -4348,7 +4358,12 @@ int main(int real_argc, char **real_argv)
         HostMenu::Request request;
         while (HostMenu::Next(request)) {
             switch (request.action) {
-            case HostMenu::Action::Reboot: reboot = true; running = false; break;
+            case HostMenu::Action::Reboot:
+                reboot = true;
+                safe_mode_next = request.value != 0;
+                if (safe_mode_next) reboot_reason = "safe mode";
+                running = false;
+                break;
             case HostMenu::Action::Report: request_report("host-request"); break;
             case HostMenu::Action::Quit: running = false; break;
             case HostMenu::Action::Update: updates.Chosen(); break;
@@ -4986,7 +5001,7 @@ int main(int real_argc, char **real_argv)
     // (Sound::Mixer::Beat).
     while (running) {
         Sound::Shared().Beat();
-        hardware.Pump(*a,game_machine_folder.empty());
+        hardware.Pump(*a,game_machine_folder.empty()&&!safe_mode);
 #ifdef NEO98_WITH_HOST_MEDIA
         media.Pump();
         // Kodi's window is recorded while the guest shows it somewhere.
@@ -6939,6 +6954,9 @@ int main(int real_argc, char **real_argv)
         // The command line the host was started with, plus what the menu
         // changed: scale, full screen, CD-ROM, D:.
         std::vector<char *> arguments;
+        // Only the menu's "Restart in safe mode" starts in it.
+        RemoveFlag("--safe-mode");
+        if (safe_mode_next) host_arguments.push_back("--safe-mode");
         for (auto &argument : host_arguments) arguments.push_back(argument.data());
         arguments.push_back(nullptr);
         if (host_input_once) setenv("NEO98_HOST_INPUT", host_input_remaining.c_str(), 1);

@@ -51,6 +51,9 @@ struct Options
     bool quiet = true, offline = false, fullscreen = false, help = false, wifi = false, microphone = true;
     bool seamless = false, seamless_taskbar = false, seamless_windows = true, seamless_icons = false, seamless_dock = true;
     bool pause_unfocused = false, wheel_focus = false;
+    // --safe-mode: this start alone is the safe mode of Windows 98, without
+    // the programs of the start and without a network, in 640 by 480.
+    bool safe_mode = false;
 };
 inline bool Parse(int argc, char **argv, Options &out)
 {
@@ -66,6 +69,7 @@ inline bool Parse(int argc, char **argv, Options &out)
         else if (option == "--verbose") out.quiet = false;
         else if (option == "--offline") out.offline = true;
         else if (option == "--online") out.offline = false;
+        else if (option == "--safe-mode") out.safe_mode = true;
         else if (option == "--wifi") out.wifi = true;
         else if (option == "--no-wifi") out.wifi = false;
         else if (option == "--microphone") out.microphone = true;
@@ -337,7 +341,11 @@ class Session
 #endif
         if (!network.ConfigureListen(options.net_listen))
         { fprintf(stderr, "Invalid guest-network listen address.\n"); return false; }
-        network.SetOnline(!options.offline); NetHost::Install(&network); serial.Install();
+        network.SetOnline(!options.offline);
+        // The safe mode starts without the drivers of the network.
+        NetHost::Install(options.safe_mode ? nullptr : &network);
+        if (options.safe_mode) User::SetSafeMode();
+        serial.Install();
         printer = std::make_unique<PrinterPortHost::Directory>(options.printer); PrinterPort::Install(printer.get());
         // With its milliseconds: a clock set in Windows is kept as its
         // distance to this one (tools/clock_file.h), and whole seconds here
