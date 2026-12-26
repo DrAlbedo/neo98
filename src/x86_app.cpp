@@ -3638,7 +3638,7 @@ void Application::BindUserProviders()
         // fiber. Queue those notifications for normal Application dispatch;
         // never enter or suspend an x86 callback on the host caller's stack.
         auto*fiber=app.threads[app.current_thread].fiber;
-        if(fiber&&fiber->Active())app.CallWindow(parent,0x111,command,control);
+        if(fiber&&fiber->Active())app.NotifyParent(parent,0x111,command,control);
         else User::PostMessage(parent,0x111,command,control);
     });
     User::SetEditWordBreak(this,[](void*p,unsigned procedure,const char*text,unsigned current,unsigned length,unsigned code){
