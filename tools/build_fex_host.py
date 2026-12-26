@@ -58,9 +58,6 @@ def cmake_arguments():
             # Plain objects, not LTO bitcode: every runner links FEXCore, and
             # bitcode ties the link to the exact LLVM that compiled it.
             '-DENABLE_LTO=OFF',
-            # The bundled fmt and xxhash, never a copy from Homebrew: the
-            # targets below are the bundled ones, and the versions are pinned.
-            '-DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON', '-DCMAKE_DISABLE_FIND_PACKAGE_xxhash=ON',
             f'-DCMAKE_CXX_FLAGS={flags}']
 
 
