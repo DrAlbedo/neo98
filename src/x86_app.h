@@ -4177,6 +4177,10 @@ private:
     // The turn of the running thread: when it began and whether the
     // last run ended because the slice of blocks was used up.
     unsigned long long turn_start = 0; bool slice_stop = false;
+    // The running thread gave an object to one of its process that has a
+    // higher priority: its turn ends before its next instruction (Step).
+    bool turn_lost = false;
+    void WakeThread(unsigned index);
     // What the changes of processor had cost when the turn began, or when
     // Slice last took their time out of it (see there).
     unsigned long long turn_switches = 0;

@@ -3585,7 +3585,7 @@ void Application::DirectGate(unsigned address)
     // Step, up to the Run of the engine. A sleep the call left behind is
     // slept there, outside the engine.
     const bool late = TurnOver(true), used_up = slice_stop || (late && TurnOver(false));
-    if ((used_up && !budget) || Register(Reg::Eip) == 0 || threads[current_thread].sleep_after_call ||
+    if ((used_up && !budget) || turn_lost || Register(Reg::Eip) == 0 || threads[current_thread].sleep_after_call ||
         (state_point_wanted && !depth))
     {
         cpu->Stop();
@@ -4713,8 +4713,11 @@ bool Application::Step()
     }
     const bool used_up = slice_stop || TurnOver(false);
     slice_stop = false;
-    if (used_up && !budget)
+    if ((used_up && !budget) || turn_lost)
+    {
+        turn_lost = false;
         Suspend(Running);
+    }
     if (state == Failed || state == Exited || threads[current_thread].done)
         return false;
     if (used_up) --budget;
@@ -4931,7 +4934,7 @@ bool Application::RunTurn(unsigned index, unsigned &remaining)
     t.block = 0;
     t.deadline = 0;
     budget = remaining > 8 ? 8 : remaining;
-    turn_start = TurnNow(); slice_stop = false;
+    turn_start = TurnNow(); slice_stop = turn_lost = false;
     {
         SwitchCost cost;
         turn_switches = cpu->SwitchCosts(cost) ? cost.microseconds : 0;
