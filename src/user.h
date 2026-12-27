@@ -673,6 +673,8 @@ HMENU GetMenu(HWND);
 bool SetMenu(HWND, HMENU, bool layout = true);
 bool DrawMenuBar(HWND, bool layout=true);
 void PaintMenuBarItem(HWND, HMENU, unsigned item, bool by_position);
+void HoldLink(HWND);
+bool LinkHeld(HWND);
 void BeginNcCreate(HWND);
 bool EndNcCreate(HWND);
 int DrawMenuBarTemp(HWND owner, Gdi::HDC dc, Gdi::RECT rect, HMENU menu, Gdi::HFONT font); // USER

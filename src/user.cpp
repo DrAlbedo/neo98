@@ -98,7 +98,8 @@ struct Window {
     // The window has heard WM_NCCREATE: its owner-drawn menu items may be
     // measured (MenuOwnerEnvironment::OwnerReady).
     bool owner_measure = false;
-    // Out of its parent's list until WM_NCCREATE returned (BeginNcCreate).
+    // Out of its parent's list during the HCBT_CREATEWND hook and until
+    // WM_NCCREATE returned (HoldLink).
     bool link_pending = false;
     bool track_mouse_hover=false,hover_pending=false;
     unsigned hover_time=0,hover_started=0,hover_serial=0;
@@ -3041,24 +3042,23 @@ HWND CreateWindow(const char *name, const char *title, unsigned style, int x, in
     return 0;
 }
 bool CreationPending(HWND h) { const auto *w = Find(h); return w && !w->ready; }
-// WM_NCCREATE goes to the window: from now on USER may ask it for the sizes
-// of its owner-drawn menu items, as in the WM_NCCALCSIZE of its creation.
-// USER sends the message first and puts the window into the list of its
-// parent only when WM_NCCREATE has let it live. GetTopWindow of the parent
-// does not find it before: a CSplitterWnd of MFC takes the edge off its
-// frame there, and the frame, laying out its children at the WM_SIZE that
-// follows, would size the splitter before it has any columns.
-void BeginNcCreate(HWND h)
+// USER calls the HCBT_CREATEWND hook and sends WM_NCCREATE first, and puts
+// the window into the list of its parent only when both have let it live.
+// GetTopWindow of the parent does not find it before: a CSplitterWnd of MFC
+// takes the edge off its frame at WM_NCCREATE, and the frame, laying out its
+// children at the WM_SIZE that follows, would size the splitter before it has
+// any columns. FindWindow of another program does not find it either: it
+// would read a place and a size that the hook is about to change.
+void HoldLink(HWND h)
 {
     auto *w = Find(h);
-    if (!w) return;
-    w->owner_measure = true;
-    if (!Find(Container(*w))) return;
+    if (!w || !Find(Container(*w))) return;
     Unlink(h, *w);
     w->link_pending = true;
 }
-// WM_NCCREATE is over. False: the parent went away meanwhile.
-bool EndNcCreate(HWND h)
+// The window goes into the list if it is not there yet. False: the parent
+// went away meanwhile.
+bool LinkHeld(HWND h)
 {
     auto *w = Find(h);
     if (!w) return false;
@@ -3067,6 +3067,17 @@ bool EndNcCreate(HWND h)
     LinkCreated(h, *w);
     return true;
 }
+// WM_NCCREATE goes to the window: from now on USER may ask it for the sizes
+// of its owner-drawn menu items, as in the WM_NCCALCSIZE of its creation.
+void BeginNcCreate(HWND h)
+{
+    auto *w = Find(h);
+    if (!w) return;
+    w->owner_measure = true;
+    HoldLink(h);
+}
+// WM_NCCREATE is over. False: the parent went away meanwhile.
+bool EndNcCreate(HWND h) { return LinkHeld(h); }
 void SwapCreationBounds(HWND h, Gdi::RECT &rect)
 {
     auto *w = Find(h); if (!w || w->ready) return;
