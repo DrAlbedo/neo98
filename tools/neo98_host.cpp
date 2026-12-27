@@ -1255,7 +1255,7 @@ static std::vector<std::string> AppCommandLine(int argc, char **argv, std::strin
     // YES); only the options of this host pass, anything else is left out.
     static const char *const with_value[] = {"--exe", "--command", "--scale", "--drive", "--drive-readonly", "--drive-below", "--cdrom",
                                              "--drive-c", "--registry", "--clock", "--crash-report-dir", "--printer-output",
-                                             "--native-module", "--seed-manifest", "--desktop", "--directory", "--net-listen"};
+                                             "--native-module", "--seed-manifest", "--desktop", "--refresh-rate", "--directory", "--net-listen"};
     static const char *const flags[] = {"--fullscreen", "--seamless", "--seamless-no-taskbar", "--seamless-taskbar", "--seamless-layer", "--seamless-icons", "--seamless-no-dock", "--offline", "--wifi", "--no-microphone", "--pause-unfocused", "--quiet", "--pacing", "--ram-drive", "--safe-mode",
                                         "--no-registry-file", "--host-clock"};
     for (size_t i = 0; i < given.size(); ++i) {
@@ -1299,6 +1299,7 @@ static std::vector<std::string> AppCommandLine(int argc, char **argv, std::strin
                                   "--crash-report-dir", HostSettings::LogDirectory() + "/crash-reports",
                                   "--printer-output", game ? HostSettings::MachinePrintDirectory(game_machine_folder) : HostSettings::PrintDirectory(machine)};
     if (settings.fullscreen) line.push_back("--fullscreen");
+    if (settings.refresh != HostRefresh::Usual) line.insert(line.end(), {"--refresh-rate", HostRefresh::Text(settings.refresh)});
     // A desktop size of its own and the seamless view exclude each other:
     // the seamless desktop has the size of the Mac's screen.
     if (!settings.desktop.empty()) { line.push_back("--desktop"); line.push_back(settings.desktop); }
@@ -1696,7 +1697,7 @@ int main(int real_argc, char **real_argv)
     if (HostSettings::AppMode(real_argc, real_argv)) {
         if (real_argc > 1 && (!strcmp(real_argv[1], "--help") || !strcmp(real_argv[1], "-h"))) {
             printf("Neo98: without arguments, starts the machine from %s.\n"
-                   "Options: --machine FOLDER --exe GUESTPATH --command LINE --scale N --desktop WxH --fullscreen --offline --net-listen ADDRESS\n"
+                   "Options: --machine FOLDER --exe GUESTPATH --command LINE --scale N --desktop WxH --refresh-rate HZ|monitor --fullscreen --offline --net-listen ADDRESS\n"
                    "          --drive X=FOLDER --cdrom PATH --registry FILE --clock FILE --host-clock\n"
                    "Game machines: --game-machine NAME|FOLDER, --game-machine-create PROGRAM [--game-machine-name NAME]\n"
                    "          [--game-machine-arguments TEXT], --game-machine-list, --game-machine-delete NAME,\n"
@@ -1830,7 +1831,7 @@ int main(int real_argc, char **real_argv)
     }
     if (argc < 3) {
         fprintf(stderr, "usage: neo98-host EXE FONT [DLL...] [--native-module NAME]... [--seed-manifest FILE]... "
-                        "[--command LINE] [--scale N] [--desktop WxH] [--quiet] [--crash-report-dir DIR] "
+                        "[--command LINE] [--scale N] [--desktop WxH] [--refresh-rate HZ|monitor] [--quiet] [--crash-report-dir DIR] "
                         "[--drive-c DIR] [--drive X=DIR]... [--drive-readonly X=DIR]... [--cdrom DIR] [--ram-drive] [--pacing] "
                         "[--printer-output DIR] [--fullscreen] [--offline] [--net-listen ADDRESS] [--seamless] [--seamless-taskbar] [--seamless-layer] [--seamless-icons] [--seamless-no-dock]\n");
         return 2;
@@ -1844,6 +1845,7 @@ int main(int real_argc, char **real_argv)
     if (const char *on = getenv("NEO98_POINTER_TRACE"); on && *on && strcmp(on, "0")) pointer_trace = true;
     std::vector<const char *> native_modules, manifests;
     int scale = 1;
+    unsigned refresh = HostRefresh::Usual; // --refresh-rate, tools/host_refresh.h
     // --safe-mode: this start alone is the safe mode of Windows 98, without
     // the programs of the start and without a network, in 640 by 480.
     bool fullscreen = false, offline = false, wifi = false, microphone = true, safe_mode = false;
@@ -2025,6 +2027,13 @@ int main(int real_argc, char **real_argv)
             if (++i == argc || sscanf(argv[i], "%dx%d", &desktop_w, &desktop_h) != 2 || desktop_w < 640 || desktop_h < 480 ||
                 desktop_w > 4096 || desktop_h > 4096) {
                 fprintf(stderr, "--desktop WIDTHxHEIGHT, at least 640x480\n");
+                return 2;
+            }
+            continue;
+        }
+        if (!strcmp(argv[i], "--refresh-rate")) {
+            if (++i == argc || !HostRefresh::Parse(argv[i], refresh)) {
+                fprintf(stderr, "--refresh-rate %u to %u, or monitor\n", HostRefresh::Usual, HostRefresh::Highest);
                 return 2;
             }
             continue;
@@ -2352,6 +2361,34 @@ int main(int real_argc, char **real_argv)
     // NEO98_WHEEL_FOCUS=1 is --wheel-focus for a test.
     if (const char *wanted = getenv("NEO98_WHEEL_FOCUS"); wanted && *wanted == '1') wheel_focus = true;
     User::SetWheelToPointer(!wheel_focus);
+    // The refresh rate of Windows and of the window (tools/host_refresh.h).
+    // The monitor is asked once a second: the window can move to another one.
+    // `present_interval` is how long a picture of the window stands,
+    // `guest_slice` how long the guest runs before the window is served: 16
+    // and 12 ms at 60 Hz.
+    std::chrono::microseconds present_interval{}, guest_slice{};
+    auto refresh_asked = std::chrono::steady_clock::now();
+    auto follow_monitor = [&](bool say) {
+        refresh_asked = std::chrono::steady_clock::now();
+        SDL_DisplayMode mode{};
+        const int display = SDL_GetWindowDisplayIndex(window);
+        if (SDL_GetCurrentDisplayMode(display < 0 ? 0 : display, &mode)) mode.refresh_rate = 0;
+        const unsigned monitor = HostRefresh::MonitorOr(mode.refresh_rate);
+        const unsigned guest = HostRefresh::Guest(refresh, monitor), before = X86::Application::RefreshHertz();
+        X86::Application::SetRefreshRate(guest);
+        const unsigned shown = HostRefresh::Shown(guest, monitor);
+        present_interval = HostRefresh::Interval(shown);
+        guest_slice = present_interval * 3 / 4;
+        if (menu_state.refresh != refresh || menu_state.monitor_refresh != monitor) {
+            menu_state.refresh = refresh;
+            menu_state.monitor_refresh = monitor;
+            HostMenu::Update(menu_state);
+        }
+        if (!say && guest == before) return;
+        printf("NEO98 HOST refresh choice=%s guest=%u shown=%u monitor=%u\n", HostRefresh::Text(refresh).c_str(), guest, shown, monitor);
+        fflush(stdout);
+    };
+    follow_monitor(refresh != HostRefresh::Usual);
     if (HostMenu::Install()) {
         HostSeamless::WatchScroll();
         menu_state.scale = scale;
@@ -3346,6 +3383,7 @@ int main(int real_argc, char **real_argv)
         if (!app_mode) return;
         settings.scale = scale;
         settings.fullscreen = fullscreen;
+        settings.refresh = refresh;
         settings.seamless = seamless || seamless_after_safe_mode;
         settings.seamless_taskbar = seamless_taskbar;
         settings.seamless_windows = seamless_windows;
@@ -3590,6 +3628,7 @@ int main(int real_argc, char **real_argv)
         if (app_mode) make.source = settings;
         make.source.scale = scale;
         make.source.fullscreen = fullscreen;
+        make.source.refresh = refresh;
         make.source.seamless = seamless;
         make.source.seamless_windows = seamless_windows;
         make.source.online = menu_state.online;
@@ -4390,6 +4429,12 @@ int main(int real_argc, char **real_argv)
                 HostSetup::ShowPreferences(info);
                 break;
             }
+            case HostMenu::Action::RefreshRate:
+                refresh = unsigned(request.value);
+                follow_monitor(true);
+                SetOption("--refresh-rate", HostRefresh::Text(refresh));
+                remember();
+                break;
             case HostMenu::Action::Scale: {
                 scale = request.value == 2 ? 2 : 1;
                 seamless_off("scale chosen");
@@ -5012,7 +5057,7 @@ int main(int real_argc, char **real_argv)
         // A paused machine is not run at all : Pump is the
         // only way into the Windows threads and the ARM64 processors. The
         // window, the menu and the script below go on.
-        const auto slice_end = std::chrono::steady_clock::now() + std::chrono::milliseconds(12);
+        const auto slice_end = std::chrono::steady_clock::now() + guest_slice;
         if (!machine_paused) {
             pacing.BeginRun();
             while (std::chrono::steady_clock::now() < slice_end) {
@@ -6345,7 +6390,8 @@ int main(int real_argc, char **real_argv)
         }
         hang_now = stalled;
         hang_ms_now = stalled ? stalled_ms : 0;
-        if (now - last_present >= std::chrono::milliseconds(16) ||
+        if (now - refresh_asked >= std::chrono::seconds(1)) follow_monitor(false);
+        if (now - last_present >= present_interval ||
             a->Status()==X86::Application::Exited || a->Status()==X86::Application::Failed) {
             last_present = now;
             int frame_w = 800, frame_h = 600;

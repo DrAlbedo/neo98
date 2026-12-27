@@ -135,6 +135,10 @@ inline NSDictionary<NSString *, NSString *> *SpanishTexts()
             @"Escala 1x",
         @"Scale 2x" :
             @"Escala 2x",
+        @"Refresh rate" :
+            @"Frecuencia de actualización",
+        @"Same as the monitor (%@ Hz)" :
+            @"La misma que la del monitor (%@ Hz)",
         @"Fullscreen" :
             @"Pantalla completa",
         @"Seamless" :

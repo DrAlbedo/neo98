@@ -4634,7 +4634,7 @@ void Application::Suspend(State reason)
     // A polling thread may never enter a message wait. Publish its screen
     // writes at the display cadence even if another window still owes a
     // WM_PAINT: that window must not hold back completed video frames.
-    const bool animation=reason==Running&&(User::Dirty() || (vga && vga->active))&&Now()-root->last_compose>=16667ull;
+    const bool animation=reason==Running&&(User::Dirty() || (vga && vga->active))&&Now()-root->last_compose>=ComposeMicroseconds();
     // Composition makes no guest callbacks and needs no guest thread or
     // critical-section exception. An open paint does not stall presentation:
     // drawing already reaches framebuffer memory, so even a long WM_PAINT
@@ -5053,7 +5053,7 @@ bool Application::ComposeDue()
     if (ComposeQuiet()) return true;
     Application *root = this;
     while (root->parent_process) root = root->parent_process;
-    return Now() - root->last_compose >= 16667ull;
+    return Now() - root->last_compose >= ComposeMicroseconds();
 }
 void Application::ComposeIfQuiet()
 {
@@ -5061,7 +5061,7 @@ void Application::ComposeIfQuiet()
     while (root->parent_process) root = root->parent_process;
     const bool quiet = ComposeQuiet();
     const auto now = Now();
-    if (!quiet && now - root->last_compose < 16667ull) return;
+    if (!quiet && now - root->last_compose < ComposeMicroseconds()) return;
     if (log && trace_calls && api_calls >= trace_from)
     {
         unsigned first = 0;
@@ -5810,15 +5810,13 @@ unsigned Application::GuestPortInput(Cpu &, unsigned port, unsigned size, void *
     }
     if (a.vga && port >= 0x3b0 && port <= 0x3df)
     {
-        const unsigned long long period = 1000000ull / RefreshHertz;
-        const unsigned retrace = a.Now() % period < RetraceMicroseconds ? 9 : 0;
+        const unsigned retrace = a.Now() % RefreshMicroseconds() < RetraceMicroseconds ? 9 : 0;
         unsigned value = 0;
         for (unsigned i = 0; i < size && i < 4; ++i) value |= a.vga->Input(port + i, retrace) << (i * 8);
         return value;
     }
     if (port != 0x3da) return open_bus;
-    const unsigned long long period = 1000000ull / RefreshHertz, phase = a.Now() % period;
-    return phase < RetraceMicroseconds ? 0x09u : 0x00u;
+    return a.Now() % RefreshMicroseconds() < RetraceMicroseconds ? 0x09u : 0x00u;
 }
 // Every OUT of the guest. VGA registers and counter 2 of the 8253 listen over
 // 42h and 43h and port B over 61h. A wider access writes the bytes in

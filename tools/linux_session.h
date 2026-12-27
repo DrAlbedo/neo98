@@ -18,6 +18,7 @@
 #include "host_comm.h"
 #include "host_net.h"
 #include "printer_port_host.h"
+#include "host_refresh.h"
 #include "host_single.h"
 #ifdef NEO98_WITH_DOSBOX
 #include "host_dos_vm.h"
@@ -48,6 +49,8 @@ struct Options
     // drive (X86::Application::AddNativeModule), as on macOS.
     std::vector<std::string> native_modules;
     unsigned seconds = 0, scale = 1, desktop_width = 0, desktop_height = 0;
+    // --refresh-rate N|monitor, tools/host_refresh.h.
+    unsigned refresh = HostRefresh::Usual;
     bool quiet = true, offline = false, fullscreen = false, help = false, wifi = false, microphone = true;
     bool seamless = false, seamless_taskbar = false, seamless_windows = true, seamless_icons = false, seamless_dock = true;
     bool pause_unfocused = false, wheel_focus = false;
@@ -125,6 +128,12 @@ inline bool Parse(int argc, char **argv, Options &out)
                 else out.seconds = number;
             }
         }
+        else if (option == "--refresh-rate")
+        {
+            const char *value = next();
+            if (!value || !HostRefresh::Parse(value, out.refresh))
+            { fprintf(stderr, "--refresh-rate %u to %u, or monitor\n", HostRefresh::Usual, HostRefresh::Highest); return false; }
+        }
         else if (option == "--desktop")
         {
             const char *value = next(); if (!value) return false;
@@ -165,6 +174,7 @@ inline void Help(bool window)
            "  --no-microphone       Disable the Windows microphone\n"
            "  --net-listen ADDRESS   127.0.0.1, any or an IPv4 address for game servers\n"
            "  --desktop WIDTHxHEIGHT  Guest desktop size\n"
+           "  --refresh-rate N      Refresh rate of Windows, 60 (the default) to 240, or monitor\n"
            "  --screenshot FILE    Save the screen as PNG\n"
            "  --verbose             Log API calls\n", window ? "neo98-host" : "neo98-cli");
     if (window) puts("  --seamless             Show guest windows on the Linux desktop\n"
