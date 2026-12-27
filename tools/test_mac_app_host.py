@@ -234,6 +234,9 @@ def main():
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     declared = {ext for kind in info['CFBundleDocumentTypes'] for ext in kind['CFBundleTypeExtensions']}
     check('Info.plist names the eight extensions', declared == EXTENSIONS)
+    newest = max(version for path in app.rglob('*') if path.is_file() and not path.is_symlink()
+                 and (version := mac_app.minimum_macos(path)))
+    check('Info.plist names the macOS the files were made for', info['LSMinimumSystemVersion'] == f'{newest[0]}.0')
     check('exe opener, iso viewer',
           any('exe' in k['CFBundleTypeExtensions'] and k['CFBundleTypeRole'] == 'Shell' for k in info['CFBundleDocumentTypes'])
           and any('iso' in k['CFBundleTypeExtensions'] and k['CFBundleTypeRole'] == 'Viewer'
