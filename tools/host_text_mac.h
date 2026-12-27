@@ -69,6 +69,8 @@ inline NSDictionary<NSString *, NSString *> *SpanishTexts()
             @"Reiniciar",
         @"Restart (guest not responding)" :
             @"Reiniciar (Windows no responde)",
+        @"Restart in safe mode" :
+            @"Reiniciar en modo a prueba de fallos",
         @"Write crash report" :
             @"Generar informe de fallos",
         @"Pause" :

@@ -3196,6 +3196,7 @@ private:
     int EditWordBreak(unsigned procedure, const char *, unsigned current, unsigned length, unsigned code);
     int Win16WordBreakCallback(unsigned procedure, const char *, unsigned current, unsigned length, unsigned code);
     unsigned CallWindow(unsigned, unsigned, unsigned = 0, unsigned = 0);
+    unsigned NotifyParent(unsigned, unsigned, unsigned, unsigned);
     unsigned CallWindowProcedure(unsigned hwnd, unsigned message, unsigned wp, unsigned lp, unsigned tail);
     unsigned LoadMenu(unsigned id, unsigned module = 0, bool shared = true);
     // A menu resource named by a string, as LoadMenuA and a dialog template
@@ -3624,6 +3625,7 @@ private:
     unsigned SendCrossThread(unsigned,unsigned,unsigned,unsigned,unsigned timeout=0,unsigned flags=0,bool *completed=nullptr);
     // SendNotifyMessage to a window of another thread: queued, no wait.
     unsigned SendNotify(unsigned hwnd,unsigned message,unsigned wp,unsigned lp);
+    bool CopyMessageString(Application&receiver,unsigned string,unsigned&block);
     unsigned SentMessageApi(ApiName,const unsigned *);
     void FreeSentMessages();
     unsigned ThreadApi(ApiName, const unsigned *);
@@ -4175,6 +4177,10 @@ private:
     // The turn of the running thread: when it began and whether the
     // last run ended because the slice of blocks was used up.
     unsigned long long turn_start = 0; bool slice_stop = false;
+    // The running thread gave an object to one of its process that has a
+    // higher priority: its turn ends before its next instruction (Step).
+    bool turn_lost = false;
+    void WakeThread(unsigned index);
     // What the changes of processor had cost when the turn began, or when
     // Slice last took their time out of it (see there).
     unsigned long long turn_switches = 0;
@@ -4819,6 +4825,8 @@ private:
     bool SetDesktopWallpaper(const char *, unsigned);
     unsigned PaintDesktop(unsigned);
     void LoadDesktopWallpaper();
+    void LoadSafeModeText();
+    bool Win16SystemString(const char *path, unsigned id, char *out, unsigned capacity);
     unsigned ProfileString(const char*,const char*,const char*,char*,unsigned,const char* = nullptr);
     unsigned cursor_count = 0;
     unsigned cursor = 0;

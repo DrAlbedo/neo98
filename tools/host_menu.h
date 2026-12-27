@@ -18,7 +18,7 @@ namespace HostMenu
 {
 enum class Action
 {
-    Reboot,       // Machine > Restart
+    Reboot,       // Machine > Restart; value 1 for Restart in safe mode
     Report,       // Machine > Write crash report
     InsertCdrom,  // Machine > Mount ISO or folder as CD-ROM...; path set
     EjectCdrom,   // Machine > Eject CD-ROM

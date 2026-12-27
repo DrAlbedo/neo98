@@ -2627,4 +2627,13 @@ inline bool Mount(const Options &options, const char *default_root = nullptr)
     }
     return true;
 }
+// Whether a DOS session can open this CD-ROM itself: a folder or an ISO
+// image. The tracks of a CUE sheet are only for the Windows side.
+inline bool DosCdrom(const std::string &source)
+{
+    struct stat info;
+    if (source.empty() || stat(source.c_str(), &info)) return false;
+    if (S_ISDIR(info.st_mode)) return true;
+    return S_ISREG(info.st_mode) && source.size() > 4 && !strcasecmp(source.c_str() + source.size() - 4, ".iso");
+}
 } // namespace HostVolume
