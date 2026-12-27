@@ -1502,6 +1502,11 @@ class DirectCpu final : public NativeCpu
                 service_gate = true;
                 continue;
             }
+            if (bridge.trap == 17)
+            {
+                AlignmentCheck();
+                continue;
+            }
             if (bridge.trap != 14)
             {
                 if (SegmentInstruction() || PortInstruction() || ClockInstruction() || CpuidInstruction() ||
