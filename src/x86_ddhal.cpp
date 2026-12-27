@@ -852,7 +852,7 @@ bool Application::HalRefreshInfo()
                                           H::DDSCAPS_FRONTBUFFER | H::DDSCAPS_OFFSCREENPLAIN |
                                           H::DDSCAPS_PRIMARYSURFACE | H::DDSCAPS_TEXTURE | H::DDSCAPS_ZBUFFER |
                                           H::DDSCAPS_MIPMAP | H::DDSCAPS_VIDEOMEMORY | H::DDSCAPS_LOCALVIDMEM);
-    Write32(i + H::Info::MonitorFrequency, RefreshHertz);
+    Write32(i + H::Info::MonitorFrequency, RefreshHertz());
     Write32(i + H::Info::GetDriverInfo, h.driver_info_gate);
     unsigned mode_index = 0;
     for (unsigned m = 0; m < h.mode_count; ++m)
@@ -2365,7 +2365,7 @@ unsigned Application::HalWaitForVerticalBlank(unsigned data)
 {
     namespace D = H::Data;
     const unsigned flags = Read32(data + D::VBlankFlags);
-    const unsigned long long period = 1000000ull / RefreshHertz;
+    const unsigned long long period = RefreshMicroseconds();
     const unsigned long long now = Now(), phase = now % period;
     const bool in_blank = phase < RetraceMicroseconds;
     Write32(data + D::VBlankInVB, in_blank ? 1 : 0);
@@ -2384,7 +2384,7 @@ unsigned Application::HalWaitForVerticalBlank(unsigned data)
         bool blank_after = in_blank;
         if (flags & H::Data::WaitVbBlockEnd)
         {
-            deadline = now - phase + (in_blank ? RetraceMicroseconds : period + RetraceMicroseconds);
+            deadline = now - phase + (in_blank ? 0 : period) + RetraceMicroseconds;
             blank_after = false;
         }
         else if (flags & H::Data::WaitVbBlockBegin)

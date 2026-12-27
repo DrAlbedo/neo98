@@ -3,6 +3,7 @@
 // served by the host between guest pumps.
 #pragma once
 #include "host_menu.h"
+#include "host_refresh.h"
 #include "host_gtk_linux.h"
 #include <SDL.h>
 #include <deque>
@@ -61,6 +62,12 @@ inline bool Perform(const char *name, const char *path)
     else if (action == "eject") request.action = Action::EjectCdrom;
     else if (action == "fullscreen") request.action = Action::Fullscreen;
     else if (action == "scale1" || action == "scale2") { request.action = Action::Scale; request.value = action == "scale2" ? 2 : 1; }
+    else if (action.compare(0, 8, "refresh-") == 0)
+    {
+        unsigned choice = 0;
+        if (!HostRefresh::Parse(action.c_str() + 8, choice)) return false;
+        request.action = Action::RefreshRate; request.value = int(choice);
+    }
     else if (action == "network-listen") { request.action = Action::NetworkListen; request.value = linux_state.net_listen.compare(0, 4, "127.") == 0; }
     else if (action == "network") { request.action = Action::Network; request.value = !linux_state.online; }
     else if (action == "network-wifi") { request.action = Action::Wifi; request.value = !linux_state.wifi; }
@@ -95,7 +102,7 @@ inline std::string Describe()
            "File/dos-settings\n"
            "Machine/mouse-release\nMachine/wheel-focus\nMachine/microphone\nView/seamless\nView/seamless-taskbar\n"
            "View/seamless-windows\nView/seamless-icons\nView/seamless-dock\nView/fullscreen\n"
-           "View/scale1\nView/scale2\nDrives/drive-d\nDrives/cdrom\nDrives/eject\n"
+           "View/scale1\nView/scale2\nView/refresh-60\nView/refresh-monitor\nDrives/drive-d\nDrives/cdrom\nDrives/eject\n"
            "Drives/com1\nDrives/com2\nDrives/com3\nDrives/com4\nNetwork/network\nNetwork/network-listen\nNetwork/network-wifi\n"
            "Window/minimize\nWindow/start-menu\nWindow/window\nHelp/about\n";
 }

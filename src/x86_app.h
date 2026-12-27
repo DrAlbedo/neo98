@@ -6,6 +6,7 @@
 #include "win98_selector_table.h"
 #include "pe32.h"
 #include "registry.h"
+#include <atomic>
 #include <new>
 #include "files.h"
 #include "user.h"
@@ -588,7 +589,23 @@ private:
     bool VgaScanout();
     static unsigned GuestPortInput(Cpu &, unsigned port, unsigned size, void *context);
     static void GuestPortOutput(Cpu &, unsigned port, unsigned size, unsigned value, void *context);
-    static constexpr unsigned RefreshHertz = 60, RetraceMicroseconds = 1200;
+    // The refresh rate of the guest's display, docs/DISPLAY-MODE.md. 60 unless
+    // the person chose another: the menu of Moorhuhn and the demo of
+    // Expendable count pictures instead of time and run faster with it.
+    static constexpr unsigned UsualRefresh = 60, HighestRefresh = 240;
+    static inline std::atomic<unsigned> refresh_hertz{UsualRefresh};
+    static unsigned RefreshHertz() { return refresh_hertz; }
+    static void SetRefreshRate(unsigned hertz)
+    {
+        refresh_hertz = hertz < UsualRefresh ? UsualRefresh : hertz > HighestRefresh ? HighestRefresh : hertz;
+    }
+    static unsigned long long RefreshMicroseconds() { return 1000000ull / refresh_hertz; }
+    // The time the beam takes on its way back up, the same at every rate: a
+    // thread that waited for its begin and then waits for its end must wake
+    // within it, or it waits for the one after.
+    static constexpr unsigned RetraceMicroseconds = 1200;
+    // How long the host's picture of the screen stands at least.
+    static unsigned long long ComposeMicroseconds() { return RefreshMicroseconds() + 1; }
     // What GetWindowThreadProcessId answers for the desktop window (src/x86_windows.cpp).
     static constexpr unsigned DesktopOwnerThread = 0xfffe0001u, DesktopOwnerProcess = 0xfffe0000u;
     unsigned NtServiceCall(unsigned service, unsigned arguments);

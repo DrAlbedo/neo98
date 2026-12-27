@@ -659,6 +659,27 @@ int main(int argc, char **argv)
         HostMenu::Perform(options.program_action.empty() ? "open" : "open-normal", options.open_host.c_str());
     menu.scale = options.scale;
     menu.fullscreen = options.fullscreen;
+    menu.refresh = options.refresh;
+    // The refresh rate of Windows and of the window (tools/host_refresh.h).
+    // The monitor is asked once a second: the window can move to another one.
+    std::chrono::microseconds present_interval{};
+    auto refresh_asked = std::chrono::steady_clock::now();
+    auto follow_monitor = [&](bool say) {
+        refresh_asked = std::chrono::steady_clock::now();
+        SDL_DisplayMode mode{};
+        const int display = SDL_GetWindowDisplayIndex(window.get());
+        if (SDL_GetCurrentDisplayMode(display < 0 ? 0 : display, &mode)) mode.refresh_rate = 0;
+        menu.monitor_refresh = HostRefresh::MonitorOr(mode.refresh_rate);
+        const unsigned guest = HostRefresh::Guest(menu.refresh, menu.monitor_refresh), before = X86::Application::RefreshHertz();
+        X86::Application::SetRefreshRate(guest);
+        const unsigned shown = HostRefresh::Shown(guest, menu.monitor_refresh);
+        present_interval = HostRefresh::Interval(shown);
+        if (!say && guest == before) return;
+        printf("NEO98 HOST refresh choice=%s guest=%u shown=%u monitor=%u\n", HostRefresh::Text(menu.refresh).c_str(), guest, shown,
+               menu.monitor_refresh);
+        fflush(stdout);
+    };
+    follow_monitor(menu.refresh != HostRefresh::Usual);
 #ifdef NEO98_WITH_HOST_MEDIA
     // Media Center 98's full screen: the window too, unless it already is;
     // back afterwards. NEO98_MEDIA_HOST_FULLSCREEN=0 (tests) leaves it.
@@ -1784,6 +1805,7 @@ int main(int argc, char **argv)
                 if (make.program.empty()) map_host_file(path, make.program, true);
                 if (!guest_path) make.program_file = path;
                 make.source.scale = menu.scale;
+                make.source.refresh = menu.refresh;
                 make.source.seamless = menu.seamless;
                 make.source.online = menu.online;
                 make.source.net_listen = menu.net_listen;
@@ -1834,6 +1856,11 @@ int main(int argc, char **argv)
                     set_seamless(false);
                 menu.scale = request.value;
                 resize_after_frame = true;
+            }
+            else if (request.action == Action::RefreshRate)
+            {
+                menu.refresh = unsigned(request.value);
+                follow_monitor(true);
             }
             else if (request.action == Action::Seamless)
             {
@@ -2239,6 +2266,7 @@ int main(int argc, char **argv)
                 frame_pump_ms = frame_render_ms = frame_menu_ms = 0;
             }
         }
+        if (std::chrono::steady_clock::now() - refresh_asked >= std::chrono::seconds(1)) follow_monitor(false);
         bool native_view = menu.seamless && !menu.fullscreen && !program_view;
         if (LinuxGtk::wayland_canvas) {
             int sw = 0, sh = 0, depth = 0; User::ScreenMode(sw,sh,depth);
@@ -2268,7 +2296,7 @@ int main(int argc, char **argv)
         if (seamless_enabled)
         {
             const auto now = std::chrono::steady_clock::now();
-            if (now - last_present >= std::chrono::milliseconds(16))
+            if (now - last_present >= present_interval)
             {
                 seamless.Present(window.get(), menu, pixels, texture_dirty || display_dirty);
                 last_present = now;
@@ -2317,7 +2345,7 @@ int main(int argc, char **argv)
         const bool video_new = false;
 #endif
         const auto now = std::chrono::steady_clock::now();
-        if ((texture_dirty || display_dirty) && (uncapped || video_new || now - last_present >= std::chrono::milliseconds(16)))
+        if ((texture_dirty || display_dirty) && (uncapped || video_new || now - last_present >= present_interval))
         {
             bool gpu_shown = false;
 #ifdef NEO98_WITH_VULKAN
@@ -2540,6 +2568,7 @@ int main(int argc, char **argv)
         arguments.emplace_back(menu.wheel_focus ? "--wheel-focus" : "--wheel-pointer");
         arguments.emplace_back("--scale");
         arguments.emplace_back(std::to_string(menu.scale));
+        arguments.insert(arguments.end(), {"--refresh-rate", HostRefresh::Text(menu.refresh)});
         if (!state_restart.empty()) { arguments.emplace_back("--load-state"); arguments.push_back(state_restart); }
         std::vector<char *> again;
         for (auto &argument : arguments)
